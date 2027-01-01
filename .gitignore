@@ -1,30 +1,30 @@
-# Credenziali e configurazione locale
-.env
-inc/cache_config.php
-
-# Dipendenze
-/vendor/
-/be/vendor/
-node_modules/
-
-# Log e file generati
-/log/*
-!/log/.gitkeep
-/be/log/*
-/img/qr/*
-!/img/qr/.gitkeep
 *.log
-
-# Backup e file temporanei
-*.bak
-*.tmp
-*.old
-*.7z
-Thumbs.db
 .DS_Store
-
-# IDE
-.idea/
-.vscode/
-_notes/
-dwsync.xml
+.env
+.env.backup
+.env.production
+.phpactor.json
+.phpunit.result.cache
+/.codex
+/.cursor/
+/.idea
+/.nova
+/.phpunit.cache
+/.vscode
+/.zed
+/auth.json
+/node_modules
+/public/build
+/public/fonts-manifest.dev.json
+/public/hot
+/public/storage
+/storage/*.key
+/storage/pail
+/vendor
+_ide_helper.php
+Homestead.json
+Homestead.yaml
+Thumbs.db
+/legacy/vendor
+/legacy/be/vendor
+/legacy/.env

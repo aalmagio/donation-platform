@@ -1,105 +1,78 @@
 # Donation Platform
 
-**[EN]** An open-source, white-label donation platform for non-profits, written in PHP.
-Born for a real fundraising campaign (originally developed for Emergency NGO, then adapted
-for the Wineraising committee), now released as a generic, brandable platform.
-Documentation is currently in Italian — contributions welcome.
+**[EN]** An open-source, white-label donation platform for non-profits, built with Laravel.
+It is being rewritten: see [Status](#stato). Documentation is in Italian for now; issues and
+pull requests in English are welcome.
 
 ---
 
-Piattaforma di donazioni **open source e white label** per organizzazioni non profit, scritta in PHP.
-Nata per campagne di raccolta fondi reali, oggi rilasciata come piattaforma generica e personalizzabile.
+Piattaforma di donazioni **open source e white label** per organizzazioni non profit.
+Riceve donazioni singole e regolari da pagine proprie o da siti esterni, le fa pagare
+tramite il gateway scelto e le invia al CRM.
 
-## Funzionalità
+È nata da un sistema sviluppato per una campagna di Emergency e poi adattato per Wineraising.
 
-- **Form di donazione** a step (anagrafica → metodo di pagamento → importo) con validazione client e server
-- **Gateway di pagamento**: PayPal (Checkout API), Satispay (GBusiness API), GestPay/Axerve (carte di credito), Stripe (parziale)
-- **Email transazionali** di ringraziamento con ricevuta e QR code (PHPMailer via SMTP, oppure MagNews)
-- **Ticket con QR code**: ogni donazione può generare un lasciapassare con QR verificabile (utile per eventi di raccolta fondi)
-- **Backend amministrativo** (`be/`): gestione donazioni singole e regolari, ricerche, esportazione XLS, re-invio email, gestione utenti con bcrypt + CSRF + rate limiting, gestione partner, rimborsi Satispay
-- **Cron job**: riconciliazione pagamenti Satispay, invio promemoria, log rotation
-- **Configurazione centralizzata**: tabella `config` su DB (con cache) + credenziali in `.env`
-- **Multi-istanza**: la colonna `Form` della tabella `config` permette più configurazioni sulla stessa base dati (es. produzione/sviluppo)
+## Stato
 
-## White label
+La riscrittura è in corso: **non è ancora pronta per raccogliere donazioni vere**.
 
-Tutta l'identità dell'organizzazione è configurabile senza toccare il codice:
+- [x] **1. Fondamenta:** modello dati, API, interfacce per gateway e CRM, test
+- [ ] **2. Pagamenti:** PayPal, Fabrick, Satispay
+- [ ] **3. Mentor:** connettore sulle API REST
+- [ ] **4. Pagine di donazione e pannello di gestione**
 
-| Costante | Dove si imposta | Descrizione |
-|---|---|---|
-| `ORG_NAME` | `.env` o tabella `config` | Nome dell'organizzazione |
-| `ORG_EMAIL` | `.env` o tabella `config` | Email di contatto/supporto |
-| `ORG_NOREPLY` | `.env` o tabella `config` | Mittente delle email automatiche |
-| `ORG_PRIVACY_EMAIL` | `.env` o tabella `config` | Contatto privacy/GDPR |
-| `ORG_WEBSITE` | `.env` o tabella `config` | Sito istituzionale |
-| `ORG_PRIVACY_URL` | `.env` o tabella `config` | URL della privacy policy |
+Dopo la prima versione: Stripe e Nexi come alternative a Fabrick, poi CiviCRM e altri CRM.
 
-I testi del form (titoli, etichette, importi suggeriti, messaggi di errore) si personalizzano in
-[inc/formconf.inc.php](inc/formconf.inc.php). I colori del tema in [css/donation.css](css/donation.css)
-(variabili CSS `--brand-*`). Logo e immagini in `images/`.
+Il codice precedente è in [`legacy/`](legacy/) come riferimento, e sparirà a riscrittura finita.
+**Non installarlo:** i dati delle carte passano dal server, e le API di Mentor che usa non esistono più.
 
-**Da personalizzare obbligatoriamente prima di andare in produzione:**
+## Provarla in locale
 
-1. `images/logo.png` — logo dell'organizzazione
-2. `images/bannermail.jpg` — banner dell'email di ringraziamento
-3. `privacy/index.php` — informativa privacy completa (il file incluso è un segnaposto)
-4. Informativa breve in `inc/formconf.inc.php` (`info_privacy`)
-
-## Requisiti
-
-- PHP >= 7.4 con estensioni `mysqli`, `curl`, `gd`, `mbstring`, `phar`
-- MySQL / MariaDB
-- Composer
-- Un server SMTP per le email transazionali
-
-## Installazione
-
-Vedi [docs/INSTALL.md](docs/INSTALL.md). In sintesi:
+Servono PHP 8.4.1 o successivo, Composer e MySQL 8.
 
 ```bash
-git clone <repo>
+git clone https://github.com/aalmagio/donation-platform.git
+cd donation-platform
 composer install
-cp .env.example .env       # e compila i valori
-# crea il database e importa docs/schema.sql
-# carica i parametri nella tabella `config`
+cp .env.example .env          # indica i dati del database
+php artisan key:generate
+php artisan migrate --seed    # crea le tabelle e la campagna "demo"
+php artisan serve
 ```
 
-## Struttura del progetto
+In un altro terminale avvia la coda, che invia le donazioni al CRM:
 
-```
-index.php            Pagina di donazione (white label)
-grazie.php           Thank you page (riepilogo + commento)
-errore.php           Pagina di errore pagamento
-ticket.php           Visualizzazione/verifica ticket con QR code
-function/            Web service donazioni e integrazioni
-  donation_WS.php    Endpoint principale (riceve il form, avvia la transazione)
-  paypal.php         Callback PayPal
-  satispay.php       Callback Satispay
-  gestpay.php        Callback GestPay/Axerve
-  mail.php           Invio email di ringraziamento + QR
-  cron_SY.php        Cron riconciliazione Satispay
-  inc/               Librerie di integrazione (paypal, satispay, gestpay, stripe, mentor, magnews, mysql)
-inc/                 Configurazione, sicurezza, testi del form
-be/                  Backend amministrativo
-email/               Template email transazionali
-docs/                Documentazione e schema DB
+```bash
+php artisan queue:work
 ```
 
-## Roadmap
+Crea una donazione. Gateway e CRM sono finti, quindi non si paga nulla:
 
-- [ ] Integrazione **Stripe** completa (Payment Intents + webhook)
-- [ ] Integrazione **Nexi** (XPay)
-- [ ] Integrazione con le **nuove API di Mentor** (Direct Channel) — le API usate in `function/inc/functions_mentor.php` non sono più disponibili
-- [ ] Integrazione **CiviCRM**
-- [ ] Migrazione del codice legacy a PDO/prepared statements ovunque
-- [ ] Internazionalizzazione dei testi (oggi solo italiano)
+```bash
+curl -X POST http://localhost:8000/api/v1/campaigns/demo/donations \
+  -H 'Content-Type: application/json' -H 'Accept: application/json' \
+  -d '{"amount": 2500, "frequency": "once", "method": "card",
+       "donor": {"first_name": "Ada", "last_name": "Rossi", "email": "ada@example.org"},
+       "consents": {"privacy": true}}'
+```
 
-## Sicurezza
+Apri nel browser il `redirect_url` della risposta e scegli se pagare o rifiutare.
 
-- Le credenziali vivono **solo** in `.env` (mai committato) e nelle chiavi sensibili della tabella `config`
-- Il backend usa password bcrypt, token CSRF e rate limiting sul login
-- Segnalazioni di vulnerabilità: apri una issue privata o scrivi al maintainer
+## Come funziona
+
+1. La pagina di donazione chiama l'API, che registra la donazione e apre il pagamento.
+2. Il donatore paga sul sito del gateway. I dati della carta non toccano mai questo server.
+3. Il gateway rimanda indietro il donatore e manda una notifica. In entrambi i casi
+   l'esito viene chiesto al gateway, e l'importo confrontato con quello atteso.
+4. Se è pagata, la donazione entra in coda per il CRM. Se il CRM è fermo l'invio si ripete,
+   e la donazione resta valida.
+
+Per approfondire: [architettura](docs/architettura.md) e [API](docs/openapi.yaml).
+
+## Contribuire
+
+Leggi [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Licenza
 
-Rilasciato sotto licenza [MIT](LICENSE).
+[MIT](LICENSE)
