@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Data\PaymentResult;
 use App\Enums\PaymentStatus;
+use App\Enums\PlanStatus;
 use App\Models\Payment;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -40,7 +41,27 @@ class ReconcilePayments
             }
         }
 
+        $this->findMissingTokens();
+
         return $closed;
+    }
+
+    /** Prime rate incassate per cui il gateway non ha ancora dato il token. */
+    private function findMissingTokens(): void
+    {
+        $payments = Payment::query()
+            ->where('status', PaymentStatus::Paid)
+            ->where('paid_at', '>', now()->subDays(7))
+            ->whereHas('donation.recurringPlan', fn ($plan) => $plan->where('status', PlanStatus::Pending))
+            ->lazyById(100);
+
+        foreach ($payments as $payment) {
+            try {
+                ($this->confirm)($payment);
+            } catch (Throwable $e) {
+                report($e);
+            }
+        }
     }
 
     private function resultOf(Payment $payment): PaymentResult

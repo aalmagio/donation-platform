@@ -3,6 +3,7 @@
 use App\Crm\FakeCrm;
 use App\Gateways\FabrickGateway;
 use App\Gateways\FakeGateway;
+use App\Gateways\PayPalGateway;
 
 return [
 
@@ -21,12 +22,19 @@ return [
     'gateways' => [
         'fake' => FakeGateway::class,
         'fabrick' => FabrickGateway::class,
+        'paypal' => PayPalGateway::class,
     ],
 
     'fabrick' => [
         'sandbox' => (bool) env('FABRICK_SANDBOX', true),
         'shop_login' => env('FABRICK_SHOP_LOGIN'),
         'api_key' => env('FABRICK_API_KEY'),
+    ],
+
+    'paypal' => [
+        'sandbox' => (bool) env('PAYPAL_SANDBOX', true),
+        'client_id' => env('PAYPAL_CLIENT_ID'),
+        'client_secret' => env('PAYPAL_CLIENT_SECRET'),
     ],
 
     // Donazioni regolari: giorni di attesa prima di ripetere una rata non riuscita.

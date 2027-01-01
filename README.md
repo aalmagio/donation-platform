@@ -17,7 +17,7 @@ tramite il gateway scelto e le invia al CRM.
 La riscrittura è in corso: **non è ancora pronta per raccogliere donazioni vere**.
 
 - [x] **1. Fondamenta:** modello dati, API, interfacce per gateway e CRM, test
-- [ ] **2. Pagamenti:** Fabrick (scritto, da provare sull'ambiente di prova), poi PayPal e Satispay
+- [ ] **2. Pagamenti:** Fabrick e PayPal (scritti, da provare sugli ambienti di prova), poi Satispay
 - [ ] **3. Mentor:** connettore sulle API REST
 - [ ] **4. Pagine di donazione e pannello di gestione**
 
@@ -74,6 +74,24 @@ Nel pannello di Fabrick controlla che:
 - autorizzazione e incasso siano **contestuali**. Se sono separati, le donazioni risultano
   autorizzate ma i soldi non arrivano finché qualcuno non conferma ogni incasso;
 - la **tokenizzazione** sia attiva, se accetti donazioni regolari.
+
+## Usare PayPal
+
+Crea un'app nella dashboard per sviluppatori di PayPal e attiva il salvataggio dei metodi di
+pagamento (*Vault*) se accetti donazioni regolari. Poi, in `.env`:
+
+```dotenv
+DONATIONS_PAYPAL_GATEWAY=paypal
+PAYPAL_SANDBOX=true           # false solo per incassare davvero
+PAYPAL_CLIENT_ID=
+PAYPAL_CLIENT_SECRET=
+```
+
+Nella stessa app registra il webhook `https://tuo-sito/api/v1/webhooks/paypal` con gli eventi
+`CHECKOUT.ORDER.APPROVED`, `PAYMENT.CAPTURE.COMPLETED`, `PAYMENT.CAPTURE.DENIED` e
+`VAULT.PAYMENT-TOKEN.CREATED`.
+
+## Rate e pagamenti in sospeso
 
 Le rate e il controllo dei pagamenti sospesi partono dallo scheduler di Laravel. Sul server
 serve una riga di cron:
