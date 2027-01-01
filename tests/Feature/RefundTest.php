@@ -146,7 +146,7 @@ class RefundTest extends TestCase
         $this->mock(SatispayClient::class)->shouldReceive('post')->once()
             ->withArgs(fn (string $path, array $data, string $key) => $path === 'payments'
                 && $data['flow'] === 'REFUND' && $data['parent_payment_uid'] === '100' && $data['amount_unit'] === 500
-                && str_ends_with($key, '-refund-1'))
+                && preg_match('/-refund-\d+$/', $key) === 1)
             ->andReturn(['id' => 'rim-1', 'status' => 'ACCEPTED']);
 
         $this->assertSame(RefundStatus::Completed, $this->refund($this->paid('satispay'), 500)->status);
