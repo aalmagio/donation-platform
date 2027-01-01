@@ -17,7 +17,7 @@ tramite il gateway scelto e le invia al CRM.
 La riscrittura è in corso: **non è ancora pronta per raccogliere donazioni vere**.
 
 - [x] **1. Fondamenta:** modello dati, API, interfacce per gateway e CRM, test
-- [ ] **2. Pagamenti:** Fabrick e PayPal (scritti, da provare sugli ambienti di prova), poi Satispay
+- [ ] **2. Pagamenti:** Fabrick, PayPal e Satispay (scritti, da provare sugli ambienti di prova), poi i rimborsi
 - [ ] **3. Mentor:** connettore sulle API REST
 - [ ] **4. Pagine di donazione e pannello di gestione**
 
@@ -96,6 +96,24 @@ PAYPAL_CLIENT_SECRET=
 Nella stessa app registra il webhook `https://tuo-sito/api/v1/webhooks/paypal` con gli eventi
 `CHECKOUT.ORDER.APPROVED`, `PAYMENT.CAPTURE.COMPLETED`, `PAYMENT.CAPTURE.DENIED` e
 `VAULT.PAYMENT-TOKEN.CREATED`.
+
+## Usare Satispay
+
+In `.env`:
+
+```dotenv
+DONATIONS_SATISPAY_GATEWAY=satispay
+SATISPAY_SANDBOX=true         # false solo per incassare davvero
+```
+
+Genera un codice di attivazione nella dashboard di Satispay, poi:
+
+```bash
+php artisan satispay:activate
+```
+
+Il comando crea le chiavi e le salva cifrate in `storage/app/private`. Conservane una copia insieme
+ad `APP_KEY`, che serve per leggerle: il codice di attivazione vale una volta sola.
 
 ## Rate e pagamenti in sospeso
 

@@ -52,7 +52,7 @@ Laravel, altrimenti tutti i donatori sembrano avere lo stesso IP.
 
 ## Cosa manca
 
-- Satispay e rimborsi (passo 2)
+- Rimborsi (passo 2)
 - Riattivare una donazione regolare in pausa (passo 4)
 - Controllo formale del codice fiscale
 - Informativa sul salvataggio della carta nel modulo delle donazioni regolari: con il modulo nella

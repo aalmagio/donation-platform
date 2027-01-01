@@ -4,6 +4,7 @@ use App\Crm\FakeCrm;
 use App\Gateways\FabrickGateway;
 use App\Gateways\FakeGateway;
 use App\Gateways\PayPalGateway;
+use App\Gateways\SatispayGateway;
 
 return [
 
@@ -23,6 +24,7 @@ return [
         'fake' => FakeGateway::class,
         'fabrick' => FabrickGateway::class,
         'paypal' => PayPalGateway::class,
+        'satispay' => SatispayGateway::class,
     ],
 
     'fabrick' => [
@@ -37,6 +39,12 @@ return [
         'sandbox' => (bool) env('PAYPAL_SANDBOX', true),
         'client_id' => env('PAYPAL_CLIENT_ID'),
         'client_secret' => env('PAYPAL_CLIENT_SECRET'),
+    ],
+
+    'satispay' => [
+        'sandbox' => (bool) env('SATISPAY_SANDBOX', true),
+        // Cartella delle credenziali create da `php artisan satispay:activate`.
+        'credentials_path' => env('SATISPAY_CREDENTIALS_PATH', storage_path('app/private')),
     ],
 
     // Donazioni regolari: giorni di attesa prima di ripetere una rata non riuscita.
