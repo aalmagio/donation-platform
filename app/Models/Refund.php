@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\CrmSyncStatus;
 use App\Enums\RefundStatus;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -16,6 +17,7 @@ class Refund extends Model
         return [
             'amount' => 'integer',
             'status' => RefundStatus::class,
+            'crm_status' => CrmSyncStatus::class,
             'refunded_at' => 'datetime',
         ];
     }

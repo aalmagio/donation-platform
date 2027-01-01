@@ -5,8 +5,12 @@ namespace Tests\Feature;
 use App\Crm\MentorCrm;
 use App\Enums\CrmSyncStatus;
 use App\Enums\PaymentStatus;
+use App\Jobs\SendDonationToCrm;
+use App\Jobs\SendRefundToCrm;
 use App\Models\Campaign;
 use App\Models\Donation;
+use App\Models\Refund;
+use App\Services\RefundDonation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -19,7 +23,7 @@ class MentorCrmTest extends TestCase
     use RefreshDatabase;
 
     /** @var array<string, list<array<string, mixed>>> */
-    private array $stored = ['donors' => [], 'plans' => [], 'donations' => []];
+    private array $stored = ['donors' => [], 'plans' => [], 'donations' => [], 'refunds' => []];
 
     private int $tokens = 0;
 
@@ -59,6 +63,16 @@ class MentorCrmTest extends TestCase
                 $this->stored['plans'][] = ['ID' => 128, 'urn' => substr($r[0]['urn'], 0, 32)] + $r[0];
 
                 return $ok(end($this->stored['plans']));
+            },
+            '*/InsertRestituzione' => function (Request $r) use ($ok) {
+                $this->stored['refunds'][] = $r[0];
+                // Come Mentor: una riga per rimborso, ognuna con il suo importo.
+                $this->stored['donations'] = array_map(
+                    fn ($refund) => ['ImportoRestituito' => $refund['Importo']] + $this->stored['donations'][0],
+                    $this->stored['refunds'],
+                );
+
+                return $ok($r[0]);
             },
             '*/InsertVersamento' => function (Request $r) use ($ok) {
                 $this->stored['donations'][] = $r[0] + ['idVersamento' => 7];
@@ -139,6 +153,36 @@ class MentorCrmTest extends TestCase
 
         $this->assertSame(CrmSyncStatus::Synced, $sync->refresh()->status);
         $this->assertSame('7', $sync->external_donation_id);
+    }
+
+    public function test_refunds_are_recorded_once(): void
+    {
+        config(['donations.crm' => 'mentor']);
+        $donation = $this->paid();
+        $sync = $donation->crmSyncs()->create(['crm' => 'mentor', 'status' => CrmSyncStatus::Pending]);
+
+        // La donazione non è ancora in Mentor: il rimborso aspetta.
+        try {
+            app(RefundDonation::class)($donation, 1000);
+            $this->fail('Doveva aspettare la donazione.');
+        } catch (RuntimeException $e) {
+            $this->assertStringContainsString('non è ancora', $e->getMessage());
+        }
+
+        SendDonationToCrm::dispatch($sync);
+        $first = Refund::query()->sole();
+        $first->update(['crm_status' => CrmSyncStatus::Failed]);
+        $this->artisan('donations:crm-retry')->assertSuccessful();
+        $second = app(RefundDonation::class)($donation->refresh(), 500);
+
+        $this->assertSame([10, 5], array_map(intval(...), array_column($this->stored['refunds'], 'Importo')));
+        $this->assertSame(7, $this->stored['refunds'][0]['IdVersamento']);
+
+        // Risposta persa: Mentor l'ha già, qui non risulta.
+        $second->update(['crm_status' => CrmSyncStatus::Pending]);
+        SendRefundToCrm::dispatch($second, 'mentor');
+        $this->assertCount(2, $this->stored['refunds']);
+        $this->assertSame(CrmSyncStatus::Synced, $second->refresh()->crm_status);
     }
 
     public function test_missing_campaign_code_sends_nothing(): void
