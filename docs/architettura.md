@@ -32,6 +32,15 @@ partendo dall'email, chiunque potrebbe modificare i dati di un altro. I doppioni
 **Il CRM sta in coda.** La donazione è valida appena il gateway la conferma. L'invio avviene dopo,
 con otto tentativi distribuiti su circa un giorno. Se falliscono tutti, `crm_syncs.status` vale `failed`.
 
+**Una rata non si addebita due volte.** La rata viene registrata, e la scadenza spostata, prima di
+chiamare il gateway. Se la risposta si perde, il pagamento resta in sospeso e ogni ora
+`donations:reconcile` ne chiede l'esito: non si riprova alla cieca. Dopo un fermo lungo si addebita
+una rata sola.
+
+**Una rata non riuscita si ripete dopo 3 giorni e poi dopo altri 7** (`donations.retry_days`), poi la donazione
+regolare va in pausa. Ci va subito se la banca chiede al donatore di autenticarsi di nuovo. I guasti
+del gateway non contano: si riprova il giorno dopo.
+
 **API aperta a ogni sito.** L'API non usa cookie né sessioni, quindi può essere chiamata da
 qualunque pagina. Il ritorno del donatore è invece limitato ai siti dichiarati dalla campagna, e le
 richieste sono limitate per indirizzo IP. Dietro un proxy vanno configurati i *trusted proxies* di
@@ -39,6 +48,8 @@ Laravel, altrimenti tutti i donatori sembrano avere lo stesso IP.
 
 ## Cosa manca
 
-- Gateway veri, addebito delle rate successive, controllo dei pagamenti rimasti in sospeso, rimborsi (passo 2)
+- PayPal, Satispay e rimborsi (passo 2)
+- Riattivare una donazione regolare in pausa (passo 4)
+- Controllo formale del codice fiscale
 - Connettore Mentor e comando per ripetere gli invii falliti (passo 3)
 - Pagine di donazione, email e pannello di gestione (passo 4)

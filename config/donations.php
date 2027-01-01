@@ -1,6 +1,7 @@
 <?php
 
 use App\Crm\FakeCrm;
+use App\Gateways\FabrickGateway;
 use App\Gateways\FakeGateway;
 
 return [
@@ -19,7 +20,18 @@ return [
     // Gateway disponibili. Un nuovo gateway si registra qui.
     'gateways' => [
         'fake' => FakeGateway::class,
+        'fabrick' => FabrickGateway::class,
     ],
+
+    'fabrick' => [
+        'sandbox' => (bool) env('FABRICK_SANDBOX', true),
+        'shop_login' => env('FABRICK_SHOP_LOGIN'),
+        'api_key' => env('FABRICK_API_KEY'),
+    ],
+
+    // Donazioni regolari: giorni di attesa prima di ripetere una rata non riuscita.
+    // Finiti i tentativi, la donazione regolare va in pausa.
+    'retry_days' => [3, 7],
 
     // CRM a cui inviare le donazioni riuscite. Vuoto = nessun invio.
     'crm' => env('DONATIONS_CRM'),

@@ -20,6 +20,8 @@ class Donation extends Model
             'amount' => 'integer',
             'status' => DonationStatus::class,
             'paid_at' => 'datetime',
+            'installment' => 'integer',
+            'retry_on' => 'date',
         ];
     }
 

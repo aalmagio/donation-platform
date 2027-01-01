@@ -54,6 +54,8 @@ class FakeGateway implements PaymentGateway, SupportsRecurring
 
     public function charge(Payment $payment, RecurringPlan $plan): PaymentResult
     {
+        $payment->update(['reference' => 'fake_'.Str::random(24)]);
+
         return new PaymentResult(PaymentStatus::Paid, $payment->amount, $payment->currency);
     }
 }

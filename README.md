@@ -17,7 +17,7 @@ tramite il gateway scelto e le invia al CRM.
 La riscrittura è in corso: **non è ancora pronta per raccogliere donazioni vere**.
 
 - [x] **1. Fondamenta:** modello dati, API, interfacce per gateway e CRM, test
-- [ ] **2. Pagamenti:** PayPal, Fabrick, Satispay
+- [ ] **2. Pagamenti:** Fabrick (scritto, da provare sull'ambiente di prova), poi PayPal e Satispay
 - [ ] **3. Mentor:** connettore sulle API REST
 - [ ] **4. Pagine di donazione e pannello di gestione**
 
@@ -57,6 +57,30 @@ curl -X POST http://localhost:8000/api/v1/campaigns/demo/donations \
 ```
 
 Apri nel browser il `redirect_url` della risposta e scegli se pagare o rifiutare.
+
+## Usare Fabrick per le carte
+
+In `.env`:
+
+```dotenv
+DONATIONS_CARD_GATEWAY=fabrick
+FABRICK_SANDBOX=true          # false solo per incassare davvero
+FABRICK_SHOP_LOGIN=GESPAY00000
+FABRICK_API_KEY=
+```
+
+Nel pannello di Fabrick controlla che:
+
+- autorizzazione e incasso siano **contestuali**. Se sono separati, le donazioni risultano
+  autorizzate ma i soldi non arrivano finché qualcuno non conferma ogni incasso;
+- la **tokenizzazione** sia attiva, se accetti donazioni regolari.
+
+Le rate e il controllo dei pagamenti sospesi partono dallo scheduler di Laravel. Sul server
+serve una riga di cron:
+
+```
+* * * * * cd /percorso/donation-platform && php artisan schedule:run >> /dev/null 2>&1
+```
 
 ## Come funziona
 

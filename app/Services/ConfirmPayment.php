@@ -40,6 +40,11 @@ class ConfirmPayment
                 return $payment;
             }
 
+            // Una notifica ripetuta non deve spostare in avanti il prossimo tentativo.
+            if ($payment->status === PaymentStatus::Failed && $result->status === PaymentStatus::Failed) {
+                return $payment;
+            }
+
             $status = $result->status;
             $error = $result->error;
 
@@ -62,14 +67,27 @@ class ConfirmPayment
             ]);
 
             $donation = $payment->donation;
+
+            if ($donation->status === DonationStatus::Paid) {
+                // Non dovrebbe succedere: se è pagata due volte qualcuno deve rimborsare il donatore.
+                if ($paid) {
+                    Log::critical('Donazione incassata due volte', ['donation' => $donation->id, 'payment' => $payment->id]);
+                }
+
+                return $payment;
+            }
+
             $donation->update([
                 'status' => $paid ? DonationStatus::Paid : DonationStatus::Failed,
                 'paid_at' => $payment->paid_at,
+                'retry_on' => null,
             ]);
 
             if ($paid) {
                 $this->activatePlan($donation, $result);
                 $this->queueCrm($donation);
+            } elseif ($donation->installment > 0) {
+                $this->retryOrPause($donation, $result->needsDonor);
             }
 
             return $payment;
@@ -104,6 +122,29 @@ class ConfirmPayment
         ]);
         $plan->next_charge_on = $plan->chargeDate(1);
         $plan->save();
+    }
+
+    /** Una rata non riuscita si ripete dopo qualche giorno; finiti i tentativi la regolare va in pausa. */
+    private function retryOrPause(Donation $donation, bool $needsDonor): void
+    {
+        // I guasti del gateway non contano come tentativi.
+        $failures = $donation->payments()
+            ->where('status', PaymentStatus::Failed)
+            ->where(fn ($query) => $query->whereNull('error')->orWhereNotIn('error', ['gateway_unavailable', 'expired']))
+            ->count();
+
+        $wait = $failures === 0 ? 1 : (config('donations.retry_days')[$failures - 1] ?? null);
+
+        if ($needsDonor || $wait === null) {
+            $donation->recurringPlan->update([
+                'status' => PlanStatus::Paused,
+                'paused_reason' => $needsDonor ? 'authentication_required' : 'payment_failed',
+            ]);
+
+            return;
+        }
+
+        $donation->update(['retry_on' => today()->addDays($wait)]);
     }
 
     private function queueCrm(Donation $donation): void
