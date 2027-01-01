@@ -1,8 +1,11 @@
 <?php
 
+use App\Enums\CrmSyncStatus;
 use App\Enums\PlanStatus;
 use App\Enums\RefundStatus;
 use App\Gateways\SatispayClient;
+use App\Jobs\SendDonationToCrm;
+use App\Models\CrmSync;
 use App\Models\Donation;
 use App\Services\ChargeInstallments;
 use App\Services\ReconcilePayments;
@@ -49,6 +52,20 @@ Artisan::command('donations:refund {donation : Identificativo pubblico della don
 
     return $result->status === RefundStatus::Failed ? 1 : 0;
 })->purpose('Rimborsa una donazione, per intero o in parte');
+
+Artisan::command('donations:crm-retry', function () {
+    $failed = CrmSync::query()->where('status', CrmSyncStatus::Failed)->lazyById(100);
+    $count = 0;
+
+    foreach ($failed as $sync) {
+        $this->line("Donazione {$sync->donation->public_id}: $sync->last_error");
+        $sync->update(['status' => CrmSyncStatus::Pending]);
+        SendDonationToCrm::dispatch($sync);
+        $count++;
+    }
+
+    $this->info("Rimesse in coda: $count");
+})->purpose('Ripete gli invii al CRM che hanno esaurito i tentativi');
 
 Artisan::command('satispay:activate {--force : Sostituisce le credenziali esistenti}', function (SatispayClient $satispay) {
     if ($satispay->isActivated() && ! $this->option('force')) {

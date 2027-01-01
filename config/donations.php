@@ -1,6 +1,7 @@
 <?php
 
 use App\Crm\FakeCrm;
+use App\Crm\MentorCrm;
 use App\Gateways\FabrickGateway;
 use App\Gateways\FakeGateway;
 use App\Gateways\PayPalGateway;
@@ -56,6 +57,38 @@ return [
 
     'crms' => [
         'fake' => FakeCrm::class,
+        'mentor' => MentorCrm::class,
+    ],
+
+    // I codici delle campagne stanno in campaigns.crm_codes, alla voce "mentor".
+    'mentor' => [
+        'url' => env('MENTOR_URL', 'https://dc.directchannel.it/ApiRest/v1/api/'),
+        'user' => env('MENTOR_UTENTE'),
+        'key' => env('MENTOR_CHIAVE'),
+        // Codici dei metodi di pagamento: ogni installazione di Mentor ha i suoi.
+        'methods' => [
+            'card' => env('MENTOR_METODO_CARTA'),
+            'card_recurring' => env('MENTOR_METODO_CARTA_REGOLARE'),
+            'paypal' => env('MENTOR_METODO_PAYPAL'),
+            'paypal_recurring' => env('MENTOR_METODO_PAYPAL_REGOLARE'),
+            'satispay' => env('MENTOR_METODO_SATISPAY'),
+            'satispay_recurring' => env('MENTOR_METODO_SATISPAY_REGOLARE'),
+        ],
+        // Codici dei consensi. Un consenso senza codice non viene inviato.
+        'consents' => [
+            'privacy' => env('MENTOR_CONSENSO_PRIVACY', 'G'),
+            'newsletter' => env('MENTOR_CONSENSO_NEWSLETTER', 'E'),
+        ],
+        // Mentor non usa i codici ISO: "FR" sono le Isole Fær Øer, la Francia è "F".
+        // Un paese che non è in elenco diventa "Estero generico".
+        'countries' => [
+            'IT' => 'I', 'AT' => 'A', 'BE' => 'B', 'BG' => 'BG', 'CA' => 'CDN', 'CH' => 'CH', 'CY' => 'CY', 'CZ' => 'CZ',
+            'DE' => 'D', 'DK' => 'DK', 'EE' => 'EST', 'ES' => 'E', 'FI' => 'FIN', 'FR' => 'F', 'GB' => 'UK', 'GR' => 'GR',
+            'HR' => 'HR', 'HU' => 'H', 'IE' => 'IRL', 'LT' => 'LT', 'LU' => 'L', 'LV' => 'LR', 'MC' => 'MC', 'MT' => 'M',
+            'NL' => 'NL', 'NO' => 'N', 'PL' => 'PL', 'PT' => 'P', 'RO' => 'RO', 'SE' => 'S', 'SI' => 'SLO', 'SK' => 'SK',
+            'SM' => 'RSM', 'US' => 'USA', 'VA' => 'SCV',
+        ],
+        'other_country' => 'EE',
     ],
 
     'currency' => 'EUR',

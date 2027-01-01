@@ -17,7 +17,7 @@ tramite il gateway scelto e le invia al CRM.
 La riscrittura è in corso: **non è ancora pronta per raccogliere donazioni vere**.
 
 - [x] **1. Fondamenta:** modello dati, API, interfacce per gateway e CRM, test
-- [ ] **2. Pagamenti:** Fabrick, provato sull'ambiente di prova; PayPal e Satispay, ancora da provare; rimborsi
+- [ ] **2. Pagamenti:** Fabrick, PayPal e rimborsi, provati sugli ambienti di prova; Satispay, ancora da provare
 - [ ] **3. Mentor:** connettore sulle API REST
 - [ ] **4. Pagine di donazione e pannello di gestione**
 
@@ -114,6 +114,29 @@ php artisan satispay:activate
 
 Il comando crea le chiavi e le salva cifrate in `storage/app/private`. Conservane una copia insieme
 ad `APP_KEY`, che serve per leggerle: il codice di attivazione vale una volta sola.
+
+## Inviare le donazioni a Mentor
+
+Prova e produzione hanno lo stesso indirizzo: **è l'utenza a decidere dove si scrive**. In `.env`
+metti `DONATIONS_CRM=mentor`, le credenziali avute da Direct Channel (`MENTOR_UTENTE`,
+`MENTOR_CHIAVE`) e i codici dei metodi di pagamento della tua installazione (`MENTOR_METODO_…`).
+
+I codici della campagna stanno nel campo `crm_codes` della campagna:
+
+```json
+{"mentor": {"campaign": "CODICE", "recurring_campaign": "CODICE", "center": "601", "channel": "7"}}
+```
+
+Solo `campaign` è obbligatorio. Se `recurring_campaign` manca, le donazioni regolari usano `campaign`.
+
+- Mentor riconosce chi ha già donato da nome, cognome ed email. In quel caso si aggiungono solo i
+  consensi: gli altri dati restano com'erano.
+- Si inviano i consensi dati, non quelli negati. Mentor non permette di cambiare da qui un "no" già
+  registrato: se il donatore ci ripensa, va corretto in Mentor.
+- Le rate le addebita questa piattaforma. A Mentor non si invia il token della carta o del conto.
+
+Se un invio fallisce anche dopo tutti i tentativi, correggi la causa e lancia
+`php artisan donations:crm-retry`.
 
 ## Rate e pagamenti in sospeso
 
