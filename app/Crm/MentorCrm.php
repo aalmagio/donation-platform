@@ -3,13 +3,18 @@
 namespace App\Crm;
 
 use App\Contracts\CrmConnector;
+use App\Contracts\RecordsRefunds;
 use App\Data\CrmResult;
+use App\Enums\CrmSyncStatus;
 use App\Enums\Frequency;
 use App\Enums\PaymentStatus;
 use App\Models\Consent;
+use App\Models\CrmSync;
 use App\Models\Donation;
 use App\Models\Donor;
+use App\Models\Payment;
 use App\Models\RecurringPlan;
+use App\Models\Refund;
 use Carbon\CarbonInterface;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
@@ -26,7 +31,7 @@ use RuntimeException;
  * Prova e produzione hanno lo stesso indirizzo: decide l'utenza.
  * Ogni passo cerca prima di inserire, perché Mentor non scarta i doppioni da solo.
  */
-class MentorCrm implements CrmConnector
+class MentorCrm implements CrmConnector, RecordsRefunds
 {
     public function push(Donation $donation): CrmResult
     {
@@ -46,7 +51,7 @@ class MentorCrm implements CrmConnector
             'Canale' => $codes['channel'] ?? null,
             'Progetto' => $codes['project'] ?? null,
         ], filled(...));
-        $method = config('donations.mentor.methods.'.$payment->method->value.($plan ? '_recurring' : ''));
+        $method = $this->methodCode($donation, $payment);
 
         // Meglio un invio fallito e visibile che una donazione registrata nel posto sbagliato.
         if (! isset($common['Campagna']) || ! $method) {
@@ -55,11 +60,7 @@ class MentorCrm implements CrmConnector
 
         $donorId = $this->donorId($donation->donor);
 
-        $found = $this->find('Versamento/GetVersamentoCodiceTransazione', [
-            'CodiceCliente' => $donorId, 'CodiceTransazione' => $payment->reference, 'MetodoPagamento' => $method,
-        ])->firstWhere('CodiceTransazione', $payment->reference);
-
-        if ($found) {
+        if ($found = $this->findDonation($payment, $donorId, $method)->first()) {
             return new CrmResult($donorId, (string) $found['idVersamento']);
         }
 
@@ -78,6 +79,49 @@ class MentorCrm implements CrmConnector
         ], filled(...)));
 
         return new CrmResult($donorId, (string) ($saved[0]['idVersamento'] ?? throw new RuntimeException('Mentor: risposta senza codice della donazione.')));
+    }
+
+    public function pushRefund(Refund $refund, CrmSync $donation): void
+    {
+        $payment = $refund->payment;
+        $method = $this->methodCode($donation->donation, $payment);
+        $rows = $this->findDonation($payment, $donation->external_donor_id, $method);
+
+        if ($rows->isEmpty()) {
+            throw new RuntimeException('Mentor: donazione da rimborsare non trovata.');
+        }
+
+        // Mentor ripete la donazione su una riga per ogni rimborso. Se il totale comprende già
+        // questo, la risposta si era persa oppure l'ha registrato un operatore.
+        $recorded = (int) round($rows->sum('ImportoRestituito') * 100);
+        $sent = (int) $payment->refunds()->where('crm_status', CrmSyncStatus::Synced)->sum('amount');
+
+        if ($recorded >= $sent + $refund->amount) {
+            return;
+        }
+
+        $this->save('Versamento/InsertRestituzione', [
+            'CodiceCliente' => $donation->external_donor_id,
+            'IdVersamento' => (int) $rows[0]['idVersamento'],
+            'Importo' => $refund->amount / 100,
+            'DataRichiesta' => $this->date($refund->created_at),
+            'DataRimborso' => $this->date($refund->refunded_at),
+            'Approvato' => '1',
+            'Metodo' => $method,
+        ]);
+    }
+
+    private function methodCode(Donation $donation, Payment $payment): ?string
+    {
+        return config('donations.mentor.methods.'.$payment->method->value.($donation->recurring_plan_id ? '_recurring' : ''));
+    }
+
+    /** @return Collection<int, array<string, mixed>> */
+    private function findDonation(Payment $payment, string $donorId, string $method): Collection
+    {
+        return $this->find('Versamento/GetVersamentoCodiceTransazione', [
+            'CodiceCliente' => $donorId, 'CodiceTransazione' => $payment->reference, 'MetodoPagamento' => $method,
+        ])->where('CodiceTransazione', $payment->reference)->values();
     }
 
     /** Mentor riconosce chi ha già donato da nome, cognome (o ragione sociale) ed email. */

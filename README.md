@@ -133,6 +133,7 @@ Solo `campaign` è obbligatorio. Se `recurring_campaign` manca, le donazioni reg
   consensi: gli altri dati restano com'erano.
 - Si inviano i consensi dati, non quelli negati. Mentor non permette di cambiare da qui un "no" già
   registrato: se il donatore ci ripensa, va corretto in Mentor.
+- I rimborsi fatti da qui vengono registrati sulla donazione.
 - Le rate le addebita questa piattaforma. A Mentor non si invia il token della carta o del conto.
 
 Se un invio fallisce anche dopo tutti i tentativi, correggi la causa e lancia

@@ -5,8 +5,10 @@ use App\Enums\PlanStatus;
 use App\Enums\RefundStatus;
 use App\Gateways\SatispayClient;
 use App\Jobs\SendDonationToCrm;
+use App\Jobs\SendRefundToCrm;
 use App\Models\CrmSync;
 use App\Models\Donation;
+use App\Models\Refund;
 use App\Services\ChargeInstallments;
 use App\Services\ReconcilePayments;
 use App\Services\RefundDonation;
@@ -64,7 +66,15 @@ Artisan::command('donations:crm-retry', function () {
         $count++;
     }
 
-    $this->info("Rimesse in coda: $count");
+    foreach (Refund::query()->where('crm_status', CrmSyncStatus::Failed)->lazyById(100) as $refund) {
+        $donation = $refund->payment->donation;
+        $this->line("Rimborso della donazione $donation->public_id: $refund->crm_error");
+        $refund->update(['crm_status' => CrmSyncStatus::Pending]);
+        SendRefundToCrm::dispatch($refund, $donation->crmSyncs()->firstOrFail()->crm);
+        $count++;
+    }
+
+    $this->info("Invii rimessi in coda: $count");
 })->purpose('Ripete gli invii al CRM che hanno esaurito i tentativi');
 
 Artisan::command('satispay:activate {--force : Sostituisce le credenziali esistenti}', function (SatispayClient $satispay) {

@@ -3,10 +3,12 @@
 namespace App\Services;
 
 use App\Contracts\SupportsRefunds;
+use App\Enums\CrmSyncStatus;
 use App\Enums\DonationStatus;
 use App\Enums\PaymentStatus;
 use App\Enums\RefundStatus;
 use App\Exceptions\GatewayException;
+use App\Jobs\SendRefundToCrm;
 use App\Models\Donation;
 use App\Models\Payment;
 use App\Models\Refund;
@@ -71,6 +73,12 @@ class RefundDonation
                 'error' => $error,
                 'refunded_at' => $status === RefundStatus::Completed ? now() : null,
             ]);
+
+            // Nel CRM va solo se ci va anche la donazione.
+            if ($status === RefundStatus::Completed && ($sync = $payment->donation->crmSyncs()->first())) {
+                $refund->update(['crm_status' => CrmSyncStatus::Pending]);
+                SendRefundToCrm::dispatch($refund, $sync->crm)->afterCommit();
+            }
 
             $completed = (int) $payment->refunds()->where('status', RefundStatus::Completed)->sum('amount');
 
