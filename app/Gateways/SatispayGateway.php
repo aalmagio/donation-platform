@@ -4,12 +4,15 @@ namespace App\Gateways;
 
 use App\Contracts\PaymentGateway;
 use App\Contracts\SupportsRecurring;
+use App\Contracts\SupportsRefunds;
 use App\Data\PaymentResult;
 use App\Data\PaymentStart;
 use App\Enums\PaymentStatus;
+use App\Enums\RefundStatus;
 use App\Exceptions\GatewayException;
 use App\Models\Payment;
 use App\Models\RecurringPlan;
+use App\Models\Refund;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
@@ -28,7 +31,7 @@ use Illuminate\Support\Str;
  * @see https://developers.satispay.com/reference/create-a-payment
  * @see https://developers.satispay.com/docs/web-redirect-auth
  */
-class SatispayGateway implements PaymentGateway, SupportsRecurring
+class SatispayGateway implements PaymentGateway, SupportsRecurring, SupportsRefunds
 {
     private const AUTHORIZATION = 'auth:';
 
@@ -103,6 +106,34 @@ class SatispayGateway implements PaymentGateway, SupportsRecurring
         $payment->update(['reference' => self::CHARGE.$payment->id]);
 
         return $this->requestCharge($payment, $plan);
+    }
+
+    public function refund(Refund $refund): RefundStatus
+    {
+        $payment = $refund->payment;
+
+        if ($refund->reference !== null) {
+            $data = $this->client->get('payments/'.rawurlencode($refund->reference));
+        } elseif ($refund->created_at->isBefore(now()->subHours(self::REPEAT_HOURS))) {
+            // Come per gli addebiti: troppo tardi per ripetere senza rischi. Va controllato nella dashboard.
+            return RefundStatus::Pending;
+        } else {
+            $data = $this->client->post('payments', [
+                'flow' => 'REFUND',
+                'parent_payment_uid' => $payment->reference,
+                'amount_unit' => $refund->amount,
+                'currency' => $payment->currency,
+                'external_code' => $this->transactionId($payment),
+            ], $this->transactionId($payment)."-refund-$refund->id");
+
+            $refund->update(['reference' => $data['id'] ?? null]);
+        }
+
+        return match ($data['status'] ?? null) {
+            'ACCEPTED' => RefundStatus::Completed,
+            'CANCELED' => throw new GatewayException('Satispay: rimborso rifiutato.', rejected: true),
+            default => RefundStatus::Pending,
+        };
     }
 
     private function afterAuthorization(Payment $payment, string $authorization): PaymentResult

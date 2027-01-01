@@ -210,7 +210,7 @@ components:
       type: object
       properties:
         id: { type: string, format: uuid }
-        status: { type: string, enum: [pending, paid, failed] }
+        status: { type: string, enum: [pending, paid, failed, refunded] }
         amount: { type: integer }
         currency: { type: string }
         frequency: { $ref: '#/components/schemas/Frequency' }

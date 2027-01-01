@@ -4,17 +4,20 @@ namespace App\Gateways;
 
 use App\Contracts\PaymentGateway;
 use App\Contracts\SupportsRecurring;
+use App\Contracts\SupportsRefunds;
 use App\Data\PaymentResult;
 use App\Data\PaymentStart;
 use App\Enums\PaymentStatus;
+use App\Enums\RefundStatus;
 use App\Models\Payment;
 use App\Models\RecurringPlan;
+use App\Models\Refund;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
 /** Gateway finto per sviluppo e test. Non è disponibile in produzione. */
-class FakeGateway implements PaymentGateway, SupportsRecurring
+class FakeGateway implements PaymentGateway, SupportsRecurring, SupportsRefunds
 {
     public function start(Payment $payment, string $returnUrl, string $notificationUrl): PaymentStart
     {
@@ -57,5 +60,10 @@ class FakeGateway implements PaymentGateway, SupportsRecurring
         $payment->update(['reference' => 'fake_'.Str::random(24)]);
 
         return new PaymentResult(PaymentStatus::Paid, $payment->amount, $payment->currency);
+    }
+
+    public function refund(Refund $refund): RefundStatus
+    {
+        return RefundStatus::Completed;
     }
 }
