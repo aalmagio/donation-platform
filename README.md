@@ -17,7 +17,7 @@ tramite il gateway scelto e le invia al CRM.
 La riscrittura è in corso: **non è ancora pronta per raccogliere donazioni vere**.
 
 - [x] **1. Fondamenta:** modello dati, API, interfacce per gateway e CRM, test
-- [ ] **2. Pagamenti:** Fabrick, PayPal e Satispay (scritti, da provare sugli ambienti di prova), poi i rimborsi
+- [ ] **2. Pagamenti:** Fabrick, provato sull'ambiente di prova; PayPal e Satispay, ancora da provare; rimborsi
 - [ ] **3. Mentor:** connettore sulle API REST
 - [ ] **4. Pagine di donazione e pannello di gestione**
 
@@ -122,6 +122,13 @@ serve una riga di cron:
 
 ```
 * * * * * cd /percorso/donation-platform && php artisan schedule:run >> /dev/null 2>&1
+```
+
+## Rimborsi
+
+```bash
+php artisan donations:refund ID_DONAZIONE          # tutto l'importo
+php artisan donations:refund ID_DONAZIONE 500      # solo 5,00 €
 ```
 
 ## Come funziona

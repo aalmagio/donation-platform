@@ -4,12 +4,15 @@ namespace App\Gateways;
 
 use App\Contracts\PaymentGateway;
 use App\Contracts\SupportsRecurring;
+use App\Contracts\SupportsRefunds;
 use App\Data\PaymentResult;
 use App\Data\PaymentStart;
 use App\Enums\PaymentStatus;
+use App\Enums\RefundStatus;
 use App\Exceptions\GatewayException;
 use App\Models\Payment;
 use App\Models\RecurringPlan;
+use App\Models\Refund;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Http\Request;
@@ -27,7 +30,7 @@ use Illuminate\Support\Str;
  *
  * @see https://github.com/paypal/paypal-rest-api-specifications
  */
-class PayPalGateway implements PaymentGateway, SupportsRecurring
+class PayPalGateway implements PaymentGateway, SupportsRecurring, SupportsRefunds
 {
     private const SANDBOX = 'https://api-m.sandbox.paypal.com/';
 
@@ -103,6 +106,33 @@ class PayPalGateway implements PaymentGateway, SupportsRecurring
                 'usage_pattern' => 'RECURRING_PREPAID',
             ],
         ]]]);
+    }
+
+    public function refund(Refund $refund): RefundStatus
+    {
+        $payment = $refund->payment;
+
+        if ($refund->reference !== null) {
+            $data = $this->json($this->send('get', 'v2/payments/refunds/'.rawurlencode($refund->reference)));
+        } else {
+            $capture = $this->captureOf($this->order($payment))['id'] ?? throw new GatewayException('PayPal: incasso non trovato.');
+
+            // Con lo stesso identificativo PayPal restituisce il rimborso già fatto.
+            $data = $this->json($this->send('post', 'v2/payments/captures/'.rawurlencode($capture).'/refund', [
+                'amount' => [
+                    'currency_code' => $payment->currency,
+                    'value' => number_format($refund->amount / 100, 2, '.', ''),
+                ],
+            ], $this->transactionId($payment)."-refund-$refund->id"));
+
+            $refund->update(['reference' => $data['id'] ?? null]);
+        }
+
+        return match ($data['status'] ?? null) {
+            'COMPLETED' => RefundStatus::Completed,
+            'FAILED', 'CANCELLED' => throw new GatewayException('PayPal: rimborso rifiutato.', rejected: true),
+            default => RefundStatus::Pending,
+        };
     }
 
     /**

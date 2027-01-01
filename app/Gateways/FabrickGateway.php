@@ -4,13 +4,16 @@ namespace App\Gateways;
 
 use App\Contracts\PaymentGateway;
 use App\Contracts\SupportsRecurring;
+use App\Contracts\SupportsRefunds;
 use App\Data\PaymentResult;
 use App\Data\PaymentStart;
 use App\Enums\Frequency;
 use App\Enums\PaymentStatus;
+use App\Enums\RefundStatus;
 use App\Exceptions\GatewayException;
 use App\Models\Payment;
 use App\Models\RecurringPlan;
+use App\Models\Refund;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
@@ -30,7 +33,7 @@ use Illuminate\Support\Str;
  * @see https://docs.fabrick.com/payment-hub-and-orchestra/ecommerce/integration-methods/checkout-page/
  * @see https://docs.fabrick.com/payment-hub-and-orchestra/ecommerce/features/recurring-payments/
  */
-class FabrickGateway implements PaymentGateway, SupportsRecurring
+class FabrickGateway implements PaymentGateway, SupportsRecurring, SupportsRefunds
 {
     private const SANDBOX = 'https://sandbox.gestpay.net/api/v1/';
 
@@ -164,6 +167,41 @@ class FabrickGateway implements PaymentGateway, SupportsRecurring
 
         // La risposta al submit non riporta l'importo: l'esito completo lo dà il dettaglio.
         return $this->result($payment);
+    }
+
+    public function refund(Refund $refund): RefundStatus
+    {
+        $payment = $refund->payment;
+        $alreadyRefunded = $this->refundedAmount($payment);
+
+        // Fabrick non riconosce le richieste ripetute. Prima di chiedere ci segniamo quanto
+        // risulta già stornato: se la risposta si perde, la differenza dice se è andato a buon fine.
+        if ($refund->reference === null) {
+            $refund->update(['reference' => "before:$alreadyRefunded"]);
+        } elseif ($alreadyRefunded >= (int) Str::after($refund->reference, 'before:') + $refund->amount) {
+            return RefundStatus::Completed;
+        }
+
+        $payload = $this->call(fn () => $this->http()->post('payment/refund', [
+            'shopLogin' => $this->shopLogin(),
+            'amount' => $this->formatAmount($refund->amount),
+            'currency' => $payment->currency,
+            'paymentID' => $payment->reference,
+        ]));
+
+        return match ($payload['transactionResult'] ?? null) {
+            'OK', 'APPROVED' => RefundStatus::Completed,
+            'KO', 'DECLINED' => throw new GatewayException('Fabrick: rimborso rifiutato.', rejected: true),
+            default => RefundStatus::Pending,
+        };
+    }
+
+    private function refundedAmount(Payment $payment): int
+    {
+        $events = $this->call(fn () => $this->http()->get('payment/detail/'.rawurlencode($payment->reference)))['events'] ?? [];
+
+        return (int) collect($events)->pluck('event')->where('eventtype', 'STO')
+            ->sum(fn (array $event) => (int) round($event['eventamount'] * 100));
     }
 
     /** @return array<string, mixed> */

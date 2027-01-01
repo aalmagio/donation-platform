@@ -12,6 +12,7 @@ Applicazione Laravel con un'API pubblica. Questo documento spiega le scelte; i d
 | `recurring_plans` | Donazioni regolari: importo, frequenza, token cifrato, prossima rata |
 | `donations` | Donazioni, singole o rate di una regolare |
 | `payments` | Tentativi di pagamento presso i gateway |
+| `refunds` | Rimborsi, anche parziali |
 | `crm_syncs` | Stato dell'invio di ogni donazione al CRM |
 
 Gli importi sono interi in centesimi. Negli URL si usa `public_id`, non l'id numerico.
@@ -45,6 +46,10 @@ una rata sola.
 regolare va in pausa. Ci va subito se la banca chiede al donatore di autenticarsi di nuovo. I guasti
 del gateway non contano: si riprova il giorno dopo.
 
+**Un rimborso dubbio resta in sospeso.** Finché l'esito non è certo l'importo conta come rimborsato,
+così non si può restituire due volte. Lo ricontrolla `donations:reconcile`. Rimborsare una rata non
+ferma la donazione regolare.
+
 **API aperta a ogni sito.** L'API non usa cookie né sessioni, quindi può essere chiamata da
 qualunque pagina. Il ritorno del donatore è invece limitato ai siti dichiarati dalla campagna, e le
 richieste sono limitate per indirizzo IP. Dietro un proxy vanno configurati i *trusted proxies* di
@@ -52,10 +57,10 @@ Laravel, altrimenti tutti i donatori sembrano avere lo stesso IP.
 
 ## Cosa manca
 
-- Rimborsi (passo 2)
 - Riattivare una donazione regolare in pausa (passo 4)
 - Controllo formale del codice fiscale
 - Informativa sul salvataggio della carta nel modulo delle donazioni regolari: con il modulo nella
   pagina spetta a noi mostrarla prima dell'invio (passo 4)
+- Invio dei rimborsi al CRM (passo 3)
 - Connettore Mentor e comando per ripetere gli invii falliti (passo 3)
 - Pagine di donazione, email e pannello di gestione (passo 4)

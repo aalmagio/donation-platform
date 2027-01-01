@@ -5,14 +5,16 @@ namespace App\Services;
 use App\Data\PaymentResult;
 use App\Enums\PaymentStatus;
 use App\Enums\PlanStatus;
+use App\Enums\RefundStatus;
 use App\Models\Payment;
+use App\Models\Refund;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /** Chiude i pagamenti rimasti in sospeso, per esempio perché la notifica non è mai arrivata. */
 class ReconcilePayments
 {
-    public function __construct(private Integrations $integrations, private ConfirmPayment $confirm) {}
+    public function __construct(private Integrations $integrations, private ConfirmPayment $confirm, private RefundDonation $refund) {}
 
     /** @return int pagamenti chiusi */
     public function __invoke(): int
@@ -42,6 +44,7 @@ class ReconcilePayments
         }
 
         $this->findMissingTokens();
+        $this->finishRefunds();
 
         return $closed;
     }
@@ -60,6 +63,19 @@ class ReconcilePayments
                 ($this->confirm)($payment);
             } catch (Throwable $e) {
                 report($e);
+            }
+        }
+    }
+
+    private function finishRefunds(): void
+    {
+        $pending = Refund::query()->where('status', RefundStatus::Pending)
+            ->where('created_at', '<', now()->subMinutes(15))
+            ->lazyById(100);
+
+        foreach ($pending as $refund) {
+            if ($this->refund->process($refund)->status === RefundStatus::Pending && $refund->created_at->isBefore(now()->subDays(7))) {
+                Log::warning('Rimborso in sospeso da oltre una settimana', ['refund' => $refund->id]);
             }
         }
     }

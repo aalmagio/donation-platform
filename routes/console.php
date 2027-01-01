@@ -1,8 +1,12 @@
 <?php
 
+use App\Enums\PlanStatus;
+use App\Enums\RefundStatus;
 use App\Gateways\SatispayClient;
+use App\Models\Donation;
 use App\Services\ChargeInstallments;
 use App\Services\ReconcilePayments;
+use App\Services\RefundDonation;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
 
@@ -14,6 +18,37 @@ Artisan::command('donations:charge', function (ChargeInstallments $charge) {
 Artisan::command('donations:reconcile', function (ReconcilePayments $reconcile) {
     $this->info('Pagamenti chiusi: '.$reconcile());
 })->purpose('Controlla presso i gateway i pagamenti rimasti in sospeso');
+
+Artisan::command('donations:refund {donation : Identificativo pubblico della donazione} {amount? : Centesimi, se il rimborso è parziale} {--reason=}', function (RefundDonation $refund) {
+    $donation = Donation::query()->where('public_id', $this->argument('donation'))->first();
+    $amount = $this->argument('amount');
+
+    if ($donation === null || ($amount !== null && ! ctype_digit($amount))) {
+        $this->error($donation === null ? 'Donazione non trovata.' : 'L\'importo va indicato in centesimi interi.');
+
+        return 1;
+    }
+
+    try {
+        $result = $refund($donation, $amount === null ? null : (int) $amount, $this->option('reason'));
+    } catch (InvalidArgumentException $e) {
+        $this->error($e->getMessage());
+
+        return 1;
+    }
+
+    $this->line(match ($result->status) {
+        RefundStatus::Completed => 'Rimborso eseguito: ',
+        RefundStatus::Pending => 'Esito non ancora certo, lo ricontrolla donations:reconcile. Non ripetere il comando: ',
+        RefundStatus::Failed => "Rimborso rifiutato ($result->error): ",
+    }.number_format($result->amount / 100, 2, ',', '').' '.$result->payment->currency);
+
+    if ($donation->recurringPlan?->status === PlanStatus::Active) {
+        $this->warn('La donazione regolare resta attiva: le prossime rate verranno addebitate.');
+    }
+
+    return $result->status === RefundStatus::Failed ? 1 : 0;
+})->purpose('Rimborsa una donazione, per intero o in parte');
 
 Artisan::command('satispay:activate {--force : Sostituisce le credenziali esistenti}', function (SatispayClient $satispay) {
     if ($satispay->isActivated() && ! $this->option('force')) {

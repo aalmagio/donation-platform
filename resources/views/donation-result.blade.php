@@ -12,6 +12,10 @@
         <h1>Pagamento non riuscito</h1>
         <p>Non risulta nessuna donazione. Puoi riprovare quando vuoi.</p>
         @break
+    @case(App\Enums\DonationStatus::Refunded)
+        <h1>Donazione rimborsata</h1>
+        <p>L'importo ti è stato restituito.</p>
+        @break
     @default
         <h1>Pagamento in verifica</h1>
         <p>Stiamo aspettando la conferma del pagamento.</p>
