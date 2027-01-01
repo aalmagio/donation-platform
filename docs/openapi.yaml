@@ -192,7 +192,7 @@ components:
             company_name: { type: string, description: Obbligatorio per le aziende }
             email: { type: string, format: email }
             phone: { type: string }
-            tax_code: { type: string }
+            tax_code: { type: string, description: Codice fiscale. Per i donatori in Italia se ne controlla la forma. }
             vat_number: { type: string }
             birth_date: { type: string, format: date }
             address: { type: string }

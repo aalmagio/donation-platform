@@ -58,7 +58,4 @@ Laravel, altrimenti tutti i donatori sembrano avere lo stesso IP.
 ## Cosa manca
 
 - Riattivare o annullare una donazione regolare, e dirlo al CRM insieme alle pause (passo 4)
-- Controllo formale del codice fiscale
-- Informativa sul salvataggio della carta nel modulo delle donazioni regolari: con il modulo nella
-  pagina spetta a noi mostrarla prima dell'invio (passo 4)
-- Pagine di donazione, email e pannello di gestione (passo 4)
+- Email e pannello di gestione (passo 4)

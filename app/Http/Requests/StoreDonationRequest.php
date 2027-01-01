@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Enums\Frequency;
 use App\Models\Campaign;
+use App\Rules\TaxCode;
 use App\Services\Integrations;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
@@ -16,6 +17,15 @@ class StoreDonationRequest extends FormRequest
         abort_unless($this->route('campaign')->active, 404);
 
         return true;
+    }
+
+    protected function prepareForValidation(): void
+    {
+        $code = $this->input('donor.tax_code');
+
+        if (is_string($code)) {
+            $this->merge(['donor' => ['tax_code' => strtoupper(preg_replace('/\s+/', '', $code))] + $this->input('donor')]);
+        }
     }
 
     /** @return array<string, mixed> */
@@ -57,7 +67,7 @@ class StoreDonationRequest extends FormRequest
             'donor.company_name' => ['nullable', 'required_if:donor.type,company', 'string', 'max:255'],
             'donor.email' => ['required', 'string', 'email:rfc', 'max:255'],
             'donor.phone' => ['nullable', 'string', 'max:32'],
-            'donor.tax_code' => ['nullable', 'string', 'max:32'],
+            'donor.tax_code' => ['bail', 'nullable', 'string', 'max:32', ...($this->input('donor.country', 'IT') === 'IT' ? [new TaxCode] : [])],
             'donor.vat_number' => ['nullable', 'string', 'max:32'],
             'donor.birth_date' => ['nullable', 'date_format:Y-m-d', 'before:today'],
             'donor.address' => ['nullable', 'string', 'max:255'],

@@ -36,6 +36,9 @@ return [
         'card_form' => (bool) env('FABRICK_CARD_FORM', true),
     ],
 
+    // Indirizzi a cui la pagina di donazione può inviare i dati della carta.
+    'card_form_hosts' => ['https://sandbox.gestpay.net', 'https://ecomms2s.sella.it'],
+
     'paypal' => [
         'sandbox' => (bool) env('PAYPAL_SANDBOX', true),
         'client_id' => env('PAYPAL_CLIENT_ID'),

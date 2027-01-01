@@ -18,7 +18,7 @@ La riscrittura è in corso: **non è ancora pronta per raccogliere donazioni ver
 
 - [x] **1. Fondamenta:** modello dati, API, interfacce per gateway e CRM, test
 - [ ] **2. Pagamenti:** Fabrick, PayPal e rimborsi, provati sugli ambienti di prova; Satispay, ancora da provare
-- [ ] **3. Mentor:** connettore sulle API REST
+- [x] **3. Mentor:** donatori, consensi, donazioni singole e regolari, rimborsi
 - [ ] **4. Pagine di donazione e pannello di gestione**
 
 Dopo la prima versione: Stripe e Nexi come alternative a Fabrick, poi CiviCRM e altri CRM.
@@ -46,7 +46,10 @@ In un altro terminale avvia la coda, che invia le donazioni al CRM:
 php artisan queue:work
 ```
 
-Crea una donazione. Gateway e CRM sono finti, quindi non si paga nulla:
+Apri <http://localhost:8000/dona/demo> e prova a donare: gateway e CRM sono finti, quindi non si
+paga nulla.
+
+Oppure usa direttamente l'API:
 
 ```bash
 curl -X POST http://localhost:8000/api/v1/campaigns/demo/donations \
@@ -57,6 +60,18 @@ curl -X POST http://localhost:8000/api/v1/campaigns/demo/donations \
 ```
 
 Apri nel browser il `redirect_url` della risposta e scegli se pagare o rifiutare.
+
+## La pagina di donazione
+
+Ogni campagna attiva ha la sua pagina: `https://tuo-sito/dona/{campagna}`. Un link può proporre
+frequenza e importo, per esempio `/dona/natale?frequency=month&amount=25`.
+
+Nome, logo, colore, informativa e contatti si impostano in `.env` con le variabili `BRAND_…`; i
+testi dei consensi sono in `config/branding.php`. Prima di andare online indica almeno
+`BRAND_NAME`, `BRAND_PRIVACY_URL` e `BRAND_EMAIL`.
+
+Nella pagina girano solo gli script della piattaforma, perché vi si scrivono i dati della carta.
+Strumenti come Google Analytics vanno quindi sulle altre pagine del sito.
 
 ## Usare Fabrick per le carte
 
@@ -79,7 +94,9 @@ Nel pannello di Fabrick controlla che:
 
 - autorizzazione e incasso siano **contestuali**. Se sono separati, le donazioni risultano
   autorizzate ma i soldi non arrivano finché qualcuno non conferma ogni incasso;
-- la **tokenizzazione** sia attiva, se accetti donazioni regolari.
+- la **tokenizzazione** sia attiva, se accetti donazioni regolari;
+- il **controllo degli ordini duplicati** ti vada bene. Se è attivo, chi ripete a breve una donazione
+  dello stesso importo con la stessa carta trova una pagina di Fabrick che gli chiede conferma.
 
 ## Usare PayPal
 
