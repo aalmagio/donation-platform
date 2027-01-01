@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\Frequency;
 use App\Enums\PaymentMethod;
+use App\Enums\PaymentStatus;
 use App\Enums\PlanStatus;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
@@ -35,6 +36,15 @@ class RecurringPlan extends Model
     public function donations(): HasMany
     {
         return $this->hasMany(Donation::class);
+    }
+
+    /** Il pagamento fatto dal donatore, a cui si agganciano gli addebiti successivi. */
+    public function firstPayment(): Payment
+    {
+        return Payment::query()
+            ->whereIn('donation_id', $this->donations()->where('installment', 0)->select('id'))
+            ->where('status', PaymentStatus::Paid)
+            ->firstOrFail();
     }
 
     /**

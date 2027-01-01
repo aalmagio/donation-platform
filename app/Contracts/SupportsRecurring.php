@@ -15,5 +15,12 @@ use App\Models\RecurringPlan;
  */
 interface SupportsRecurring
 {
+    /**
+     * Addebita una rata e ne restituisce l'esito.
+     *
+     * Prima di far partire l'addebito deve salvare Payment::$reference. Se poi la
+     * risposta si perde, l'esito si recupera con result(): non si addebita due volte.
+     * Un'eccezione senza riferimento salvato significa che nulla è stato addebitato.
+     */
     public function charge(Payment $payment, RecurringPlan $plan): PaymentResult;
 }

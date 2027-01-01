@@ -16,5 +16,9 @@ final readonly class PaymentResult
         /** Token per gli addebiti successivi, solo per le donazioni regolari. */
         public ?string $token = null,
         public ?DateTimeInterface $tokenExpiresAt = null,
+        /** In sospeso perché nessuno ha ancora provato a pagare: si può considerare abbandonato. */
+        public bool $notStarted = false,
+        /** Rifiutato perché serve di nuovo il donatore: inutile riprovare da soli. */
+        public bool $needsDonor = false,
     ) {}
 }

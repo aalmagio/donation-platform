@@ -86,6 +86,7 @@ class StartDonation
 
         $donation = Donation::create($common + [
             'recurring_plan_id' => $plan?->id,
+            'installment' => $plan ? 0 : null,
             'status' => DonationStatus::Pending,
             'note' => $data['note'] ?? null,
             'return_url' => $data['return_url'] ?? null,
