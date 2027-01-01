@@ -38,6 +38,8 @@ class StoreDonationRequest extends FormRequest
                     }
                 },
             ],
+            // La carta va dal browser al gateway. Se arriva qui la pagina è sbagliata, e deve accorgersene subito.
+            'card' => ['prohibited'],
             'note' => ['nullable', 'string', 'max:500'],
             'return_url' => [
                 'bail', 'nullable', 'string', 'max:2000',

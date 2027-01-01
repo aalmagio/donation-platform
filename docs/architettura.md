@@ -32,6 +32,10 @@ partendo dall'email, chiunque potrebbe modificare i dati di un altro. I doppioni
 **Il CRM sta in coda.** La donazione è valida appena il gateway la conferma. L'invio avviene dopo,
 con otto tentativi distribuiti su circa un giorno. Se falliscono tutti, `crm_syncs.status` vale `failed`.
 
+**La carta va dal browser al gateway.** Il modulo può chiedere i dati della carta, ma li invia
+`public/js/card-form.js` direttamente al gateway. Anche il solo transito dal server imporrebbe un
+ambiente certificato PCI DSS, pur senza salvare nulla. Per questo l'API rifiuta il campo `card`.
+
 **Una rata non si addebita due volte.** La rata viene registrata, e la scadenza spostata, prima di
 chiamare il gateway. Se la risposta si perde, il pagamento resta in sospeso e ogni ora
 `donations:reconcile` ne chiede l'esito: non si riprova alla cieca. Dopo un fermo lungo si addebita
@@ -51,5 +55,7 @@ Laravel, altrimenti tutti i donatori sembrano avere lo stesso IP.
 - Satispay e rimborsi (passo 2)
 - Riattivare una donazione regolare in pausa (passo 4)
 - Controllo formale del codice fiscale
+- Informativa sul salvataggio della carta nel modulo delle donazioni regolari: con il modulo nella
+  pagina spetta a noi mostrarla prima dell'invio (passo 4)
 - Connettore Mentor e comando per ripetere gli invii falliti (passo 3)
 - Pagine di donazione, email e pannello di gestione (passo 4)

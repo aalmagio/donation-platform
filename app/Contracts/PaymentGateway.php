@@ -11,12 +11,13 @@ use Illuminate\Http\Request;
  * Contratto che ogni gateway di pagamento deve rispettare.
  *
  * I dati della carta non passano mai da qui: il donatore li inserisce
- * sulla pagina (o nell'iframe) del gateway.
+ * sulla pagina del gateway, oppure il suo browser li invia al gateway.
  */
 interface PaymentGateway
 {
     /**
-     * Apre il pagamento presso il gateway e dice dove mandare il donatore.
+     * Apre il pagamento presso il gateway e dice come far pagare il donatore:
+     * su una pagina del gateway o con la carta scritta nel modulo.
      * Solleva un'eccezione se il gateway non risponde o rifiuta la richiesta.
      */
     public function start(Payment $payment, string $returnUrl, string $notificationUrl): PaymentStart;

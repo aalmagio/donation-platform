@@ -9,8 +9,9 @@ info:
     API pubblica usata dalle pagine di donazione, anche su altri siti.
 
     - Gli importi sono interi in centesimi: `2500` vale 25,00 €.
-    - I dati della carta non vanno mai inviati qui. Il donatore li inserisce
-      sulla pagina del gateway, indicata da `payment.redirect_url`.
+    - I dati della carta non vanno mai inviati qui. Il donatore li scrive sulla
+      pagina del gateway (`payment.redirect_url`), oppure il suo browser li invia
+      al gateway con `/js/card-form.js` (`payment.card_form`).
 servers:
   - url: http://localhost:8000/api/v1
 security: []
@@ -37,7 +38,8 @@ paths:
       operationId: createDonation
       summary: Crea una donazione e apre il pagamento
       description: |
-        Dopo la risposta manda il donatore su `payment.redirect_url`. A pagamento
+        Dopo la risposta manda il donatore su `payment.redirect_url`. Se invece c'è
+        `payment.card_form`, passalo a `DonationCard.pay()` con la carta. A pagamento
         concluso torna su `return_url`, con i parametri `donation` e `status`.
         `status` nell'indirizzo serve solo per il messaggio a video: per l'esito
         reale leggi la donazione.
@@ -218,3 +220,8 @@ components:
             method: { $ref: '#/components/schemas/Method' }
             status: { type: string, enum: [pending, paid, failed] }
             redirect_url: { type: [string, 'null'], format: uri }
+            card_form:
+              type: [object, 'null']
+              description: Da passare a `DonationCard.pay()`. Il contenuto dipende dal gateway
+              properties:
+                gateway: { type: string, example: fabrick }

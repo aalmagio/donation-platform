@@ -18,6 +18,7 @@ class DonationResource extends JsonResource
     public function toArray(Request $request): array
     {
         $payment = $this->latestPayment;
+        $pending = $payment->status === PaymentStatus::Pending;
 
         return [
             'id' => $this->public_id,
@@ -28,7 +29,8 @@ class DonationResource extends JsonResource
             'payment' => [
                 'method' => $payment->method,
                 'status' => $payment->status,
-                'redirect_url' => $payment->status === PaymentStatus::Pending ? $payment->redirect_url : null,
+                'redirect_url' => $pending ? $payment->redirect_url : null,
+                'card_form' => $pending ? $payment->card_form : null,
             ],
         ];
     }

@@ -69,6 +69,12 @@ FABRICK_SHOP_LOGIN=GESPAY00000
 FABRICK_API_KEY=
 ```
 
+Il donatore scrive la carta nel modulo di donazione, e il suo browser la invia direttamente a
+Fabrick con [`public/js/card-form.js`](public/js/card-form.js): non passa mai dal server. La
+pagina che ospita il modulo rientra però negli obblighi PCI DSS, di solito con il questionario
+SAQ A-EP. Con `FABRICK_CARD_FORM=false` il donatore scrive la carta sulla pagina di Fabrick, e
+di solito basta il SAQ A, molto più breve. Chiedi conferma alla tua banca.
+
 Nel pannello di Fabrick controlla che:
 
 - autorizzazione e incasso siano **contestuali**. Se sono separati, le donazioni risultano
@@ -103,7 +109,8 @@ serve una riga di cron:
 ## Come funziona
 
 1. La pagina di donazione chiama l'API, che registra la donazione e apre il pagamento.
-2. Il donatore paga sul sito del gateway. I dati della carta non toccano mai questo server.
+2. Il donatore paga sul sito del gateway, oppure scrive la carta nel modulo e il browser la invia
+   al gateway. I dati della carta non toccano mai questo server.
 3. Il gateway rimanda indietro il donatore e manda una notifica. In entrambi i casi
    l'esito viene chiesto al gateway, e l'importo confrontato con quello atteso.
 4. Se è pagata, la donazione entra in coda per il CRM. Se il CRM è fermo l'invio si ripete,

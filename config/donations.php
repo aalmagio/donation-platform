@@ -29,6 +29,8 @@ return [
         'sandbox' => (bool) env('FABRICK_SANDBOX', true),
         'shop_login' => env('FABRICK_SHOP_LOGIN'),
         'api_key' => env('FABRICK_API_KEY'),
+        // true: carta nel modulo di donazione. false: il donatore va sulla pagina di Fabrick.
+        'card_form' => (bool) env('FABRICK_CARD_FORM', true),
     ],
 
     'paypal' => [
