@@ -18,7 +18,7 @@ Gli stessi controlli partono su ogni pull request, anche su MySQL.
 
 ## Regole che non si toccano
 
-- **Mai dati di carte** nel codice, nei log o nel database. Il donatore li scrive sul sito del gateway.
+- **Mai dati di carte** nel codice, nei log o nel database. Vanno dal browser del donatore al gateway, mai da questo server.
 - **Mai credenziali** nel repository, nemmeno di prova. Vanno in `.env`.
 - **Mai dati personali** nei log o nelle risposte pubbliche dell'API.
 - **Importi in centesimi**, sempre interi.

@@ -46,7 +46,7 @@ class StartDonation
             throw new GatewayException("Avvio del pagamento non riuscito su [$gatewayKey].", previous: $e);
         }
 
-        $payment->update(['reference' => $start->reference, 'redirect_url' => $start->redirectUrl]);
+        $payment->update(['reference' => $start->reference, 'redirect_url' => $start->redirectUrl, 'card_form' => $start->cardForm]);
 
         return $payment->donation->setRelation('latestPayment', $payment);
     }

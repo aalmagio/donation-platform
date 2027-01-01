@@ -28,7 +28,7 @@ class FabrickGatewayTest extends TestCase
         Http::preventStrayRequests();
         config([
             'donations.methods.card' => 'fabrick',
-            'donations.fabrick' => ['sandbox' => true, 'shop_login' => 'GESPAY12345', 'api_key' => 'chiave'],
+            'donations.fabrick' => ['sandbox' => true, 'shop_login' => 'GESPAY12345', 'api_key' => 'chiave', 'card_form' => false],
         ]);
         Campaign::factory()->create(['slug' => 'demo']);
     }
@@ -99,6 +99,28 @@ class FabrickGatewayTest extends TestCase
             && strlen($r['shopTransactionID']) <= 50
             && $r['responseURLs']['serverNotificationURL'] === route('webhooks.handle', 'fabrick')
             && ! isset($r['requestToken'], $r['transDetails']));
+    }
+
+    public function test_card_form_lets_the_browser_pay_without_passing_from_here(): void
+    {
+        config(['donations.fabrick.card_form' => true]);
+        Http::fake([self::API.'payment/create' => Http::response($this->created('100', link: false))]);
+
+        $response = $this->postJson('/api/v1/campaigns/demo/donations', $this->donationData())
+            ->assertCreated()
+            ->assertJsonPath('data.payment.redirect_url', null)
+            ->assertJsonPath('data.payment.card_form.payment_token', 'token-100')
+            ->assertJsonPath('data.payment.card_form.submit_url', self::API.'payment/submit');
+
+        $this->assertStringNotContainsString('chiave', $response->content());
+        $this->assertStringNotContainsString('token-100', Payment::query()->sole()->getRawOriginal('card_form'));
+        Http::assertSent(fn (Request $r) => ! isset($r['paymentChannel']));
+    }
+
+    public function test_card_data_sent_here_is_refused(): void
+    {
+        $this->postJson('/api/v1/campaigns/demo/donations', $this->donationData() + ['card' => ['number' => '4012000000003010']])
+            ->assertJsonValidationErrorFor('card');
     }
 
     #[DataProvider('outcomes')]

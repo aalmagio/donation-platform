@@ -16,6 +16,7 @@ class Payment extends Model
     {
         return [
             'amount' => 'integer',
+            'card_form' => 'encrypted:array',
             'method' => PaymentMethod::class,
             'status' => PaymentStatus::class,
             'paid_at' => 'datetime',

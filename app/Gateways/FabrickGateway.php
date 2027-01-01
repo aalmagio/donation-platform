@@ -22,8 +22,11 @@ use Illuminate\Support\Str;
 /**
  * Carte di credito con Fabrick Payment Orchestra (prima Axerve, prima ancora GestPay).
  *
- * Usa la Checkout Page: il donatore scrive i dati della carta sulle pagine di Fabrick.
+ * Il donatore scrive la carta nel modulo di donazione, e il suo browser la invia a Fabrick
+ * con public/js/card-form.js. In alternativa, con FABRICK_CARD_FORM=false, la scrive sulla
+ * Checkout Page di Fabrick. In nessun caso la carta passa da questo server.
  *
+ * @see https://docs.fabrick.com/payment-hub-and-orchestra/ecommerce/integration-methods/api-only/
  * @see https://docs.fabrick.com/payment-hub-and-orchestra/ecommerce/integration-methods/checkout-page/
  * @see https://docs.fabrick.com/payment-hub-and-orchestra/ecommerce/features/recurring-payments/
  */
@@ -45,13 +48,18 @@ class FabrickGateway implements PaymentGateway, SupportsRecurring
             'buyerName' => Str::limit($this->buyerName($payment), 50, ''),
             'buyerEmail' => $payment->donation->donor->email,
             'paymentType' => ['CREDITCARD'],
-            'paymentChannel' => ['channelType' => ['LINK']],
             'responseURLs' => [
                 'buyerOK' => $returnUrl,
                 'buyerKO' => $returnUrl,
                 'serverNotificationURL' => $notificationUrl,
             ],
         ];
+
+        $cardForm = config('donations.fabrick.card_form');
+
+        if (! $cardForm) {
+            $body['paymentChannel'] = ['channelType' => ['LINK']];
+        }
 
         if ($plan = $payment->donation->recurringPlan) {
             $body['requestToken'] = 'MASKEDPAN';
@@ -68,9 +76,24 @@ class FabrickGateway implements PaymentGateway, SupportsRecurring
         }
 
         $payload = $this->call(fn () => $this->http()->post('payment/create', $body));
+
+        if (empty($payload['paymentID']) || empty($payload['paymentToken'])) {
+            throw new GatewayException('Fabrick: risposta senza identificativo del pagamento.');
+        }
+
+        if ($cardForm) {
+            return new PaymentStart((string) $payload['paymentID'], cardForm: [
+                'gateway' => 'fabrick',
+                'submit_url' => $this->baseUrl().'payment/submit',
+                'shop_login' => $this->shopLogin(),
+                'payment_token' => $payload['paymentToken'],
+                'return_url' => $returnUrl,
+            ]);
+        }
+
         $url = $payload['userRedirect']['href'] ?? null;
 
-        if (empty($payload['paymentID']) || ! is_string($url) || ! str_starts_with($url, 'https://')) {
+        if (! is_string($url) || ! str_starts_with($url, 'https://')) {
             throw new GatewayException('Fabrick: risposta senza pagina di pagamento.');
         }
 
@@ -207,10 +230,15 @@ class FabrickGateway implements PaymentGateway, SupportsRecurring
         return config('donations.fabrick.shop_login') ?: throw new GatewayException('Fabrick: manca FABRICK_SHOP_LOGIN.');
     }
 
+    private function baseUrl(): string
+    {
+        return config('donations.fabrick.sandbox') ? self::SANDBOX : self::PRODUCTION;
+    }
+
     /** @param array<string, string> $headers */
     private function http(array $headers = []): PendingRequest
     {
-        return Http::baseUrl(config('donations.fabrick.sandbox') ? self::SANDBOX : self::PRODUCTION)
+        return Http::baseUrl($this->baseUrl())
             ->withHeaders($headers ?: ['Authorization' => 'apikey '.config('donations.fabrick.api_key')])
             ->acceptJson()
             ->connectTimeout(10)
