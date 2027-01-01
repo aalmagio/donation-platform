@@ -1,0 +1,220 @@
+openapi: 3.1.0
+info:
+  title: Donation Platform API
+  version: 1.0.0-alpha
+  license:
+    name: MIT
+    identifier: MIT
+  description: |
+    API pubblica usata dalle pagine di donazione, anche su altri siti.
+
+    - Gli importi sono interi in centesimi: `2500` vale 25,00 €.
+    - I dati della carta non vanno mai inviati qui. Il donatore li inserisce
+      sulla pagina del gateway, indicata da `payment.redirect_url`.
+servers:
+  - url: http://localhost:8000/api/v1
+security: []
+paths:
+  /campaigns/{campaign}:
+    get:
+      operationId: getCampaign
+      summary: Importi, metodi e consensi di una campagna
+      parameters:
+        - $ref: '#/components/parameters/Campaign'
+      responses:
+        '200':
+          description: La campagna
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Campaign' }
+        '404': { $ref: '#/components/responses/Error' }
+  /campaigns/{campaign}/donations:
+    post:
+      operationId: createDonation
+      summary: Crea una donazione e apre il pagamento
+      description: |
+        Dopo la risposta manda il donatore su `payment.redirect_url`. A pagamento
+        concluso torna su `return_url`, con i parametri `donation` e `status`.
+        `status` nell'indirizzo serve solo per il messaggio a video: per l'esito
+        reale leggi la donazione.
+      parameters:
+        - $ref: '#/components/parameters/Campaign'
+        - name: Idempotency-Key
+          in: header
+          description: |
+            Un valore casuale per ogni donazione. Se ripeti la stessa richiesta con
+            la stessa chiave ricevi la donazione già creata, senza doppioni.
+            Dopo un errore 502 usa una chiave nuova.
+          schema: { type: string, maxLength: 64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NewDonation' }
+      responses:
+        '200':
+          description: Donazione già creata con la stessa chiave
+          content: &donation
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Donation' }
+        '201':
+          description: Donazione creata
+          content: *donation
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+        '502': { $ref: '#/components/responses/Error' }
+  /donations/{donation}:
+    get:
+      operationId: getDonation
+      summary: Stato di una donazione, senza dati personali
+      parameters:
+        - name: donation
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: La donazione
+          content: *donation
+        '404': { $ref: '#/components/responses/Error' }
+  /webhooks/{gateway}:
+    parameters:
+      - name: gateway
+        in: path
+        required: true
+        schema: { type: string }
+    post:
+      operationId: notifyPost
+      summary: Notifica di un gateway di pagamento
+      responses: &webhook
+        '200': { description: Notifica ricevuta }
+        '404': { $ref: '#/components/responses/Error' }
+    get:
+      operationId: notifyGet
+      summary: Come sopra, per i gateway che notificano in GET
+      responses: *webhook
+components:
+  parameters:
+    Campaign:
+      name: campaign
+      in: path
+      required: true
+      schema: { type: string }
+      example: demo
+  responses:
+    Error:
+      description: Errore
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [message]
+            properties:
+              message: { type: string }
+              errors:
+                type: object
+                description: Solo per gli errori 422, messaggi per campo
+                additionalProperties:
+                  type: array
+                  items: { type: string }
+  schemas:
+    Frequency:
+      type: string
+      enum: [once, month, year]
+    Method:
+      type: string
+      enum: [card, paypal, satispay]
+    Amounts:
+      type: object
+      properties:
+        min: { type: integer }
+        suggested:
+          type: array
+          items: { type: integer }
+    Campaign:
+      type: object
+      properties:
+        slug: { type: string }
+        name: { type: string }
+        currency: { type: string, example: EUR }
+        amounts:
+          type: object
+          description: Una voce per ogni frequenza offerta
+          properties:
+            once: { $ref: '#/components/schemas/Amounts' }
+            month: { $ref: '#/components/schemas/Amounts' }
+            year: { $ref: '#/components/schemas/Amounts' }
+        methods:
+          type: array
+          items:
+            type: object
+            properties:
+              method: { $ref: '#/components/schemas/Method' }
+              recurring: { type: boolean }
+        consents:
+          type: array
+          items:
+            type: object
+            properties:
+              purpose: { type: string, example: privacy }
+              required: { type: boolean }
+    NewDonation:
+      type: object
+      required: [amount, frequency, method, donor, consents]
+      properties:
+        amount: { type: integer, description: In centesimi, example: 2500 }
+        frequency: { $ref: '#/components/schemas/Frequency' }
+        method: { $ref: '#/components/schemas/Method' }
+        note: { type: string, maxLength: 500 }
+        return_url:
+          type: string
+          format: uri
+          description: Deve stare su uno dei siti dichiarati dalla campagna
+        donor:
+          type: object
+          required: [email]
+          properties:
+            type: { type: string, enum: [person, company], default: person }
+            first_name: { type: string, description: Obbligatorio per le persone }
+            last_name: { type: string, description: Obbligatorio per le persone }
+            company_name: { type: string, description: Obbligatorio per le aziende }
+            email: { type: string, format: email }
+            phone: { type: string }
+            tax_code: { type: string }
+            vat_number: { type: string }
+            birth_date: { type: string, format: date }
+            address: { type: string }
+            postal_code: { type: string }
+            city: { type: string }
+            province: { type: string }
+            country: { type: string, default: IT, pattern: '^[A-Z]{2}$' }
+            locale: { type: string, default: it }
+        consents:
+          type: object
+          description: Una voce per ogni consenso elencato dalla campagna
+          additionalProperties: { type: boolean }
+          example: { privacy: true, newsletter: false }
+    Donation:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string, enum: [pending, paid, failed] }
+        amount: { type: integer }
+        currency: { type: string }
+        frequency: { $ref: '#/components/schemas/Frequency' }
+        payment:
+          type: object
+          properties:
+            method: { $ref: '#/components/schemas/Method' }
+            status: { type: string, enum: [pending, paid, failed] }
+            redirect_url: { type: [string, 'null'], format: uri }
