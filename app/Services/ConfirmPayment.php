@@ -23,7 +23,7 @@ class ConfirmPayment
 
     public function __invoke(Payment $payment): Payment
     {
-        if ($payment->status === PaymentStatus::Paid || $payment->reference === null) {
+        if ($payment->reference === null || ($payment->status === PaymentStatus::Paid && ! $this->missesToken($payment))) {
             return $payment;
         }
 
@@ -35,6 +35,11 @@ class ConfirmPayment
         return DB::transaction(function () use ($payment, $result) {
             // Ritorno del donatore e notifica possono arrivare insieme: il blocco li mette in fila.
             $payment = Payment::query()->lockForUpdate()->findOrFail($payment->id);
+
+            // Il token per le rate può arrivare dopo l'incasso.
+            if ($payment->status === PaymentStatus::Paid && $result->status === PaymentStatus::Paid && $this->missesToken($payment)) {
+                $this->activatePlan($payment->donation, $result);
+            }
 
             if ($payment->status === PaymentStatus::Paid || $result->status === PaymentStatus::Pending) {
                 return $payment;
@@ -92,6 +97,12 @@ class ConfirmPayment
 
             return $payment;
         });
+    }
+
+    /** Prima rata incassata, ma la donazione regolare non è ancora partita. */
+    private function missesToken(Payment $payment): bool
+    {
+        return $payment->donation->recurringPlan?->status === PlanStatus::Pending;
     }
 
     private function sameAmount(Payment $payment, PaymentResult $result): bool
