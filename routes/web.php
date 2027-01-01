@@ -1,8 +1,11 @@
 <?php
 
+use App\Http\Controllers\DonationPageController;
 use App\Http\Controllers\DonationReturnController;
 use App\Http\Controllers\FakeGatewayController;
 use Illuminate\Support\Facades\Route;
+
+Route::get('dona/{campaign}', DonationPageController::class)->name('donate');
 
 Route::get('donations/{donation}/return', DonationReturnController::class)
     ->whereUuid('donation')
